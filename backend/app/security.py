@@ -11,6 +11,7 @@ import pyotp
 import segno
 from cryptography.fernet import Fernet, InvalidToken
 
+from . import keys
 from .config import settings
 
 
@@ -26,13 +27,38 @@ def verify_password(password: str, hashed: str) -> bool:
     return bcrypt.checkpw(_b(password), hashed.encode())
 
 
-def create_access_token(subject: str) -> str:
+# def create_access_token(subject: str) -> str:
+#     now = datetime.now(UTC)
+#     expire = now + timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
+#     expire = datetime.now(UTC) + timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
+#     #return jwt.encode({"sub": subject, "exp": expire}, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
+#     return jwt.encode({"sub": subject, "iat": now, "exp": expire}, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
+def create_access_token(subject: str, extra: dict | None = None) -> str:
+    """Access token for `subject`. `extra` carries claims such as email, roles and perms for other services."""
     now = datetime.now(UTC)
-    expire = now + timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
-    expire = datetime.now(UTC) + timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
-    #return jwt.encode({"sub": subject, "exp": expire}, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
-    return jwt.encode({"sub": subject, "iat": now, "exp": expire}, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
+    payload = {
+        **(extra or {}),
+        "sub": subject,
+        "iat": now,
+        "exp": now + timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES),
+        "iss": settings.JWT_ISSUER,
+        "aud": settings.JWT_AUDIENCE,
+    }
+    if settings.ALGORITHM == keys.ALG:
+        return keys.sign(payload)
+    return jwt.encode(payload, settings.SECRET_KEY, algorithm="HS256")
 
+def decode_access_token(token: str) -> dict:
+    """Verify one of our own access tokens. Raises jwt.PyJWTError when it is not valid."""
+    if settings.ALGORITHM == keys.ALG:
+        return keys.verify(token, settings.JWT_AUDIENCE, settings.JWT_ISSUER)
+    return jwt.decode(
+        token,
+        settings.SECRET_KEY,
+        algorithms=["HS256"],
+        audience=settings.JWT_AUDIENCE,
+        issuer=settings.JWT_ISSUER,
+    )
 def generate_token() -> str:
     return secrets.token_urlsafe(48)
 
@@ -100,12 +126,12 @@ def new_recovery_codes(count: int = 8) -> list[str]:
 def create_mfa_token(subject: str) -> str:
     expire = datetime.now(UTC) + timedelta(minutes=5)
     payload = {"sub": subject, "exp": expire, "purpose": "mfa"}
-    return jwt.encode(payload, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
+    return jwt.encode(payload, settings.SECRET_KEY, algorithm="HS256")
 
 
 def decode_mfa_token(token: str) -> int | None:
     try:
-        payload = jwt.decode(token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
+        payload = jwt.decode(token, settings.SECRET_KEY, algorithms="HS256")
         if payload.get("purpose") != "mfa":
             return None
         return int(payload["sub"])

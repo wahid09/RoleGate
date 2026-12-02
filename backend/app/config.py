@@ -5,6 +5,10 @@ class Settings(BaseSettings):
     DATABASE_URL: str
     SECRET_KEY: str
     ALGORITHM: str = "HS256"
+    JWT_KEY_DIR: str = "keys"
+    JWT_KEY_BITS: int = 2048
+    JWT_ISSUER: str = "rolegate"
+    JWT_AUDIENCE: str = "rolegate-services"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 15
     REFRESH_TOKEN_EXPIRE_DAYS: int = 7
     RESET_TOKEN_EXPIRE_MINUTES: int = 30

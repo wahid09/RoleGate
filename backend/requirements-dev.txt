@@ -6,3 +6,4 @@ pyotp==2.9.*
 segno>=1.6
 cryptography>=43
 webauthn>=2.5,<3
+cryptography>=42

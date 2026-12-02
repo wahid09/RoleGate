@@ -45,12 +45,17 @@ services:
         condition: service_healthy
     volumes:
       - ./backend/alembic/versions:/code/alembic/versions #dev only
+      - jwt_keys:/keys
     ports:
       - "8000:8000"   # dev only, remove in production (Nginx is the entry point)
     environment:
       WEBAUTHN_RP_ID: ${WEBAUTHN_RP_ID:-localhost}
       WEBAUTHN_RP_NAME: ${WEBAUTHN_RP_NAME:-RoleGate}
       WEBAUTHN_ORIGINS: ${WEBAUTHN_ORIGINS:-http://localhost,http://localhost:5173}
+      ALGORITHM: RS256
+      JWT_KEY_DIR: /keys
+      JWT_ISSUER: ${JWT_ISSUER:-rolegate}
+      JWT_AUDIENCE: ${JWT_AUDIENCE:-rolegate-services}
 
   mailpit:
     image: axllent/mailpit:latest
@@ -164,3 +169,4 @@ volumes:
   lokidata:
   alloydata:
   backups:
+  jwt_keys:

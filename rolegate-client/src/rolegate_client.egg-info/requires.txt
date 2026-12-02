@@ -1,0 +1,9 @@
+PyJWT[crypto]>=2.8
+
+[fastapi]
+fastapi>=0.100
+
+[test]
+pytest
+fastapi>=0.100
+httpx

@@ -1,0 +1,11 @@
+README.md
+pyproject.toml
+src/rolegate_client/__init__.py
+src/rolegate_client/fastapi.py
+src/rolegate_client/verifier.py
+src/rolegate_client.egg-info/PKG-INFO
+src/rolegate_client.egg-info/SOURCES.txt
+src/rolegate_client.egg-info/dependency_links.txt
+src/rolegate_client.egg-info/requires.txt
+src/rolegate_client.egg-info/top_level.txt
+tests/test_client.py

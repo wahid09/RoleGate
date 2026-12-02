@@ -87,9 +87,17 @@ def _revoke_all(db: Session, user_id: int) -> None:
     )
     db.commit()
 
+def _permission_codes(user) -> list[str]:
+    direct = getattr(user, "permissions", None)
+    if direct is None:
+        direct = {p for r in user.roles for p in getattr(r, "permissions", [])}
+    return sorted({p if isinstance(p, str) else p.code for p in direct})
 
-def _access(user: models.User) -> dict:
-    return {"access_token": create_access_token(str(user.id)), "token_type": "bearer"}
+# def _access(user: models.User) -> dict:
+#     return {"access_token": create_access_token(str(user.id)), "token_type": "bearer"}
+def _access(user):
+    claims = {"email": user.email, "roles": sorted(r.name for r in user.roles), "perms": _permission_codes(user)}
+    return {"access_token": create_access_token(str(user.id), claims), "token_type": "bearer"}
 
 def _consume_code(db: Session, user: models.User, raw: str) -> bool:
     """Check an authenticator code or a recovery code. Marks it used; the caller commits."""
