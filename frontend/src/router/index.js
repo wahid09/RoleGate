@@ -28,6 +28,7 @@ const router = createRouter({
       children: [
         { path: '', component: Dashboard, meta: { permission: 'dashboard:view' } },
         { path: 'profile', component: Profile },
+        { path: '/organizations', component: () => import('../views/Organizations.vue'), meta: { title: 'Organizations' } },
 
         // Dev Console
         { path: 'dev', redirect: '/dev/users' },
@@ -35,6 +36,9 @@ const router = createRouter({
         { path: 'dev/roles', component: Roles, meta: { permission: 'roles:read' } },
         { path: 'dev/permissions', component: Permissions, meta: { permission: 'permissions:read' } },
         { path: 'dev/audit', component: AuditLog, meta: { permission: 'audit:read' } },
+        { path: '/dev/service-clients', component: () => import('../views/ServiceClients.vue'),
+            meta: { permission: 'service_clients:read' }
+        },
 
         // old URLs
         { path: 'users', redirect: '/dev/users' },

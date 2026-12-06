@@ -44,3 +44,19 @@ principal.user_id, principal.email, principal.roles, principal.permissions
 ## What is checked
 RS256 signature (against the key named by `kid`), `exp`, `iss`, `aud`, required claims. `none` and HS256 tokens are rejected.
 Keys are cached for 5 minutes and refetched when a new `kid` appears, at most once per 30 seconds.
+
+
+## Organizations (multi-tenancy), since 0.3.0
+
+When the caller is acting inside an organization, the token carries `org_id` and `org_slug`, and `perms`
+already includes what their role in that organization allows. `Principal` exposes them:
+
+```python
+@app.get("/orders")
+def list_orders(user: Principal = Depends(auth.require_org("orders:read"))):
+    return db.query(Order).filter(Order.org_id == user.org_id).all()   # always filter by tenant
+```
+
+`require_org()` returns 400 when no organization is active, 403 when a listed permission is missing.
+Store `org_id` on every tenant-owned row and filter by it in one place. Service tokens (client credentials)
+have no organization.

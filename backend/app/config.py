@@ -14,6 +14,8 @@ class Settings(BaseSettings):
     RESET_TOKEN_EXPIRE_MINUTES: int = 30
     COOKIE_SECURE: bool = False
 
+    SERVICE_TOKEN_EXPIRE_MINUTES: int = 10
+
     FRONTEND_URL: str = "http://localhost"
     SMTP_HOST: str = "mailpit"
     SMTP_PORT: int = 1025

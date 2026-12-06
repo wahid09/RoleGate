@@ -47,6 +47,7 @@ class UserOut(BaseModel):
     email_verified: bool
     created_at: datetime
     roles: list[RoleOut] = []
+    org: dict | None = None
 
     @computed_field
     @property

@@ -12,9 +12,9 @@ from fastapi import (
 )
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy import delete, select, update
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, object_session
 
-from .. import audit, models, schemas
+from .. import audit, models, schemas, tenancy
 from ..config import settings
 from ..database import get_db
 from ..deps import get_current_user
@@ -36,6 +36,8 @@ from ..security import (
     verify_password,
     verify_totp,
 )
+
+_AUTO = object()
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 COOKIE = "refresh_token"
@@ -95,8 +97,16 @@ def _permission_codes(user) -> list[str]:
 
 # def _access(user: models.User) -> dict:
 #     return {"access_token": create_access_token(str(user.id)), "token_type": "bearer"}
-def _access(user):
-    claims = {"email": user.email, "roles": sorted(r.name for r in user.roles), "perms": _permission_codes(user)}
+def _access(user, membership=_AUTO):
+    if membership is _AUTO:  # login and refresh: land in the last organization used, else the oldest
+        db = object_session(user)
+        membership = tenancy.default_membership(db, user) if db else None
+    claims = {
+        "email": user.email,
+        "roles": sorted(r.name for r in user.roles),
+        "perms": sorted(set(_permission_codes(user)) | tenancy.role_codes(membership)),
+        **tenancy.org_claims(membership),
+    }
     return {"access_token": create_access_token(str(user.id), claims), "token_type": "bearer"}
 
 def _consume_code(db: Session, user: models.User, raw: str) -> bool:
@@ -390,9 +400,10 @@ def logout(
     response.delete_cookie(COOKIE, path=COOKIE_PATH)
 
 
-@router.get("/me", response_model=schemas.UserOut)
+@router.get("/me")
 def me(user: models.User = Depends(get_current_user)):
-    return user
+    data = schemas.UserOut.model_validate(user).model_dump(mode="json")
+    return {**data, **tenancy.me_extras(user)}
 
 
 @router.post("/change-password", dependencies=[Depends(rate_limit("change-pw", 5, 900))])

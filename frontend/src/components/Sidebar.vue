@@ -17,9 +17,11 @@ const menu = [
       { to: '/dev/roles', icon: 'shield-lock', label: 'Roles', perm: 'roles:read' },
       { to: '/dev/permissions', icon: 'key', label: 'Permissions', perm: 'permissions:read' },
       { to: '/dev/audit', icon: 'clipboard-data', label: 'Audit Log', perm: 'audit:read' },
+      { to: '/dev/service-clients', icon: 'clipboard-data', label: 'Service Client', perm: 'service_clients:read' },
     ],
   },
   { to: '/profile', icon: 'person-circle', label: 'My Profile' },
+  { to: '/organizations', icon: 'bi-buildings', label: 'Organizations' },
 ]
 
 const visible = computed(() =>

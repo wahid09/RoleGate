@@ -7,9 +7,12 @@ from .database import SessionLocal
 from .routers import (
     audit_logs,
     auth,
+    oauth,
+    orgs,  # add to your routers import
     passkeys,
     permissions,
     roles,
+    service_clients,
     sessions,
     users,
     wellknown,
@@ -45,8 +48,12 @@ api.include_router(roles.router)
 api.include_router(audit_logs.router)
 api.include_router(passkeys.router)
 api.include_router(sessions.router)
+api.include_router(service_clients.router)           # next to the other api.include_router(...) lines
+api.include_router(oauth.router)
+api.include_router(orgs.router)
 app.include_router(api)
 app.include_router(wellknown.router)
+
 
 
 @app.get("/api/health", tags=["system"])

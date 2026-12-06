@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuth } from '../stores/auth'
+import OrgSwitcher from './OrgSwitcher.vue'
 
 defineEmits(['toggle'])
 const auth = useAuth()
@@ -12,6 +13,11 @@ async function logout() {
   await auth.logout()
   router.push('/login')
 }
+
+// After switching organization the token changed, so reload whatever page is open.
+function onSwitched() {
+  router.go(0)
+}
 </script>
 
 <template>
@@ -19,7 +25,7 @@ async function logout() {
     <button class="btn btn-light" @click="$emit('toggle')">
       <i class="bi bi-list fs-5"></i>
     </button>
-
+    <OrgSwitcher class="ms-2" @switched="onSwitched" />
     <div class="dropdown ms-auto">
       <a href="#" class="d-flex align-items-center text-decoration-none text-dark dropdown-toggle"
          data-bs-toggle="dropdown">

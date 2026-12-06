@@ -1,6 +1,7 @@
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from . import tenancy
 from .config import settings
 from .models import Permission, Role, User
 from .security import hash_password
@@ -19,6 +20,13 @@ PERMISSIONS = [
     ("permissions:create", "Create permissions"),
     ("permissions:update", "Edit permissions"),
     ("permissions:delete", "Delete permissions"),
+    ("service_clients:read", 'View service clients'),
+    ("service_clients:create", "Create service clients"),
+    ("service_clients:update", "Edit, disable and rotate service clients"),
+    ("service_clients:delete", "Delete service clients"),
+    ("organizations:read", "View organizations"),
+    ("organizations:create", "Create organizations"),
+    ("organizations:manage", "Manage organizations"),
 ]
 
 DEFAULT_ROLES = {
@@ -37,6 +45,8 @@ def seed(db: Session) -> None:
             db.add(p)
         perms[code] = p
     db.flush()
+    tenancy.ensure_org_roles(db)
+    roles: dict[str, Role] = {}
 
     roles: dict[str, Role] = {}
     for name, codes in DEFAULT_ROLES.items():

@@ -21,11 +21,23 @@ class JwksUnavailable(Exception):
 class Principal:
     """Who is calling, as stated by a verified RoleGate access token."""
 
-    user_id: int
+    user_id: int | None
     email: str
     roles: tuple[str, ...] = ()
     permissions: frozenset[str] = field(default_factory=frozenset)
     claims: dict = field(default_factory=dict, compare=False, repr=False)
+    client_id: str | None = None  # set for service tokens (another service calling you)
+    org_id: int | None = None  # the organization (tenant) the caller is acting in, if any
+    org_slug: str | None = None
+
+    @property
+    def is_service(self) -> bool:
+        return self.client_id is not None
+
+    @property
+    def subject(self) -> str:
+        """A stable identifier for logs: the user id, or the service client id."""
+        return self.client_id if self.is_service else str(self.user_id)
 
     def has(self, *codes: str) -> bool:
         return all(c in self.permissions for c in codes)
@@ -104,9 +116,15 @@ class TokenVerifier:
                 leeway=self.leeway,
                 options={"require": ["exp", "iat", "sub", "aud", "iss"]},
             )
-            user_id = int(claims["sub"])
+            service = claims.get("typ") == "service"
+            user_id = None if service else int(claims["sub"])
         except (jwt.PyJWTError, ValueError) as exc:
             raise TokenError(str(exc)) from exc
+
+        org_id = claims.get("org_id")
+        if isinstance(org_id, bool) or not isinstance(org_id, int):
+            org_id = None  # a malformed claim means "no organization", never a guess
+        org_slug = claims.get("org_slug")
 
         return Principal(
             user_id=user_id,
@@ -114,4 +132,7 @@ class TokenVerifier:
             roles=tuple(claims.get("roles", ())),
             permissions=frozenset(claims.get("perms", ())),
             claims=claims,
+            client_id=str(claims["sub"]) if service else None,
+            org_id=org_id,
+            org_slug=org_slug if isinstance(org_slug, str) else None,
         )

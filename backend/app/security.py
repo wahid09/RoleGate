@@ -33,14 +33,14 @@ def verify_password(password: str, hashed: str) -> bool:
 #     expire = datetime.now(UTC) + timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
 #     #return jwt.encode({"sub": subject, "exp": expire}, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
 #     return jwt.encode({"sub": subject, "iat": now, "exp": expire}, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
-def create_access_token(subject: str, extra: dict | None = None) -> str:
+def create_access_token(subject: str, extra: dict | None = None, expires_minutes: int | None = None) -> str:
     """Access token for `subject`. `extra` carries claims such as email, roles and perms for other services."""
     now = datetime.now(UTC)
     payload = {
         **(extra or {}),
         "sub": subject,
         "iat": now,
-        "exp": now + timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES),
+        "exp": now + timedelta(minutes=expires_minutes or settings.ACCESS_TOKEN_EXPIRE_MINUTES),
         "iss": settings.JWT_ISSUER,
         "aud": settings.JWT_AUDIENCE,
     }

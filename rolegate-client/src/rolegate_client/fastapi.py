@@ -58,3 +58,22 @@ class RoleGateAuth:
             return user
 
         return checker
+
+    def require_org(self, *codes: str):
+        """The caller must be acting inside an organization (and hold every listed permission, if any).
+
+        Use `user.org_id` to filter your own data, so one tenant can never read another's rows:
+
+            @app.get("/orders")
+            def orders(user: Principal = Depends(auth.require_org("orders:read"))):
+                return db.query(Order).filter(Order.org_id == user.org_id)
+        """
+
+        def checker(user: Principal = Depends(self.current_user)) -> Principal:
+            if user.org_id is None:
+                raise HTTPException(400, "No active organization. Choose one first.")
+            if codes and not user.has(*codes):
+                raise HTTPException(403, "Missing permission")
+            return user
+
+        return checker

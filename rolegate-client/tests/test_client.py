@@ -207,3 +207,69 @@ def test_unknown_key_ids_cannot_trigger_a_refetch_storm():
         assert server.hits <= 3  # first fetch, one allowed refresh, nothing more
     finally:
         server.close()
+
+
+# ---------- service tokens (step 2) ----------
+def test_service_token_becomes_a_service_principal(verifier, key):
+    p = verifier.verify(token(key, sub="svc_ab12", typ="service", roles=[], perms=["orders:read"]))
+    assert p.is_service and p.client_id == "svc_ab12" and p.user_id is None and p.subject == "svc_ab12"
+    assert p.has("orders:read") and not p.has("orders:update")
+
+
+def test_user_principal_is_not_a_service(verifier, key):
+    p = verifier.verify(token(key))
+    assert not p.is_service and p.subject == "7"
+
+
+def test_a_user_token_with_a_non_numeric_subject_is_rejected(verifier, key):
+    with pytest.raises(TokenError):
+        verifier.verify(token(key, sub="svc_ab12"))  # not marked as a service token
+
+
+def test_fastapi_accepts_service_tokens_with_the_right_scope(verifier, key):
+    c = make_app(verifier)
+    h = {"Authorization": "Bearer " + token(key, sub="svc_ab12", typ="service", roles=[], perms=["orders:read"])}
+    assert c.get("/read", headers=h).status_code == 200
+    assert c.get("/delete", headers=h).status_code == 403
+    assert c.get("/manager", headers=h).status_code == 403
+
+
+# ---------- organizations (step 3) ---------------------------------------------------------------------
+def test_org_claims_become_principal_fields(verifier, key):
+    p = verifier.verify(token(key, org_id=42, org_slug="acme"))
+    assert (p.org_id, p.org_slug) == (42, "acme")
+
+
+def test_no_org_claim_means_none(verifier, key):
+    p = verifier.verify(token(key))
+    assert p.org_id is None and p.org_slug is None
+
+
+@pytest.mark.parametrize("bad", ["42", True, 4.5, [1], {"id": 1}])
+def test_malformed_org_claims_are_ignored_not_guessed(verifier, key, bad):
+    p = verifier.verify(token(key, org_id=bad, org_slug=7))
+    assert p.org_id is None and p.org_slug is None
+
+
+def test_require_org_dependency(verifier, key):
+    auth = RoleGateAuth(verifier)
+    app = FastAPI()
+
+    @app.get("/orders")
+    def orders(user: Principal = Depends(auth.require_org("orders:read"))):
+        return {"org": user.org_id}
+
+    @app.get("/any")
+    def any_org(user: Principal = Depends(auth.require_org())):
+        return {"org": user.org_id}
+
+    c = TestClient(app)
+
+    def h(**kw):
+        return {"Authorization": f"Bearer {token(key, **kw)}"}
+
+    assert c.get("/orders", headers=h(org_id=5)).json() == {"org": 5}
+    assert c.get("/orders", headers=h()).status_code == 400  # no organization chosen
+    assert c.get("/orders", headers=h(org_id=5, perms=["x:y"])).status_code == 403
+    assert c.get("/any", headers=h(org_id=5, perms=[])).status_code == 200
+    assert c.get("/any").status_code == 401

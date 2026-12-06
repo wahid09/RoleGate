@@ -50,5 +50,12 @@ export const useAuth = defineStore('auth', {
       this.user = null
       localStorage.removeItem('token')
     },
+    async switchOrg(orgId) {
+      const { data } = await http.post(`/orgs/${orgId}/switch`)
+      this.token = data.access_token                       // <- same field your login() sets
+      localStorage.setItem('token', data.access_token)     // <- same storage key your login() uses
+      await this.fetchMe()                                 // <- whatever loads /auth/me into this.user
+    },
+    async refresh() { await this.fetchMe() },              // <- used after leaving or deleting an organization
   },
 })
